@@ -35,8 +35,8 @@
 
 <div class="row g-3">
   {% for p in data.profiles %}
-  <div class="col-md-4">
-    <a href="{{ url_for('profile_detail', profile_id=p.id) }}" class="text-decoration-none">
+  <div class="col-md-4 d-flex flex-column">
+    <a href="{{ url_for('profile_detail', profile_id=p.id) }}" class="text-decoration-none flex-grow-1">
       <div class="card h-100" style="transition:border-color .15s"
            onmouseover="this.style.borderColor='var(--ac)'"
            onmouseout="this.style.borderColor='var(--bd)'">
@@ -86,6 +86,7 @@
         </div>
       </div>
     </a>
+    {% with target=p, source='dashboard' %}{% include '_window_override.html' %}{% endwith %}
   </div>
   {% endfor %}
 

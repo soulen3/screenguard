@@ -56,6 +56,7 @@ pub fn router(state: Arc<AppState>) -> Router {
         // Limits
         .route("/profiles/{id}/daily-limits", get(profiles::get_daily_limits).put(profiles::replace_daily_limits))
         // Adjustments
+        .route("/profiles/{id}/window-override", post(profiles::override_window))
         .route("/profiles/{id}/adjustments", get(profiles::list_adjustments).post(profiles::create_adjustment))
         .route("/profiles/{id}/lock-now", post(profiles::lock_now))
         .route("/profiles/{id}/lock", post(profiles::lock_profile))
@@ -510,6 +511,28 @@ mod tests {
         assert!(r["requests"].as_array().unwrap().is_empty());
         let (s, _) = call(&app, Method::GET, &format!("{base}/apps"), None, None).await;
         assert_eq!(s, StatusCode::UNAUTHORIZED);
+    }
+
+    #[tokio::test]
+    async fn window_override_only_opens_the_requested_interval() {
+        let (app, state) = app_with_state().await;
+        let tok = admin_token(&app).await;
+        let db = &state.db;
+        let p = crate::db::create_profile(db, "Kid").await.unwrap().id;
+        let path = format!("/profiles/{p}/window-override");
+        for minutes in [-1, 0, 1441] {
+            let (status, _) = call(&app, Method::POST, &path, Some(&tok), Some(json!({ "minutes": minutes }))).await;
+            assert_eq!(status, StatusCode::BAD_REQUEST);
+        }
+        let before = chrono::Utc::now();
+        let (status, _) = call(&app, Method::POST, &path, Some(&tok), Some(json!({ "minutes": 45 }))).await;
+        assert_eq!(status, StatusCode::OK);
+        let day = crate::extra::today(db, p, chrono::Utc::now()).await.unwrap();
+        assert_eq!(day.adjustments_minutes, 0);
+        assert_eq!(day.extensions.len(), 1);
+        let span = day.extensions[0].1;
+        assert!(span.start >= before.timestamp() && span.start <= day.now);
+        assert_eq!(span.end - span.start, 45 * 60);
     }
 
     // #28: a parent's lock is separate from time — locking writes no adjustment,

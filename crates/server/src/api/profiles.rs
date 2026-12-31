@@ -266,6 +266,27 @@ pub async fn create_adjustment(
     Ok((StatusCode::CREATED, Json(serde_json::json!({ "id": adj_id, "window_ends_at": granted.window_ends_at }))))
 }
 
+#[derive(Deserialize)]
+pub struct WindowOverride {
+    minutes: i64,
+}
+
+pub async fn override_window(
+    State(state): State<Arc<AppState>>,
+    Path(id): Path<Uuid>,
+    Json(body): Json<WindowOverride>,
+) -> Result<Json<serde_json::Value>, (StatusCode, Json<serde_json::Value>)> {
+    if !(1..=1440).contains(&body.minutes) {
+        return Err((StatusCode::BAD_REQUEST, Json(serde_json::json!({"error": "Expected 1–1440 minutes"}))));
+    }
+    db::get_profile(&state.db, id).await.map_err(internal)?.ok_or_else(not_found)?;
+    let start = chrono::Utc::now().timestamp();
+    let end = start + body.minutes * 60;
+    extra::add_extension(&state.db, id, start, end).await.map_err(internal)?;
+    bump_and_propagate(&state, id).await.map_err(internal)?;
+    Ok(Json(serde_json::json!({"ends_at": end})))
+}
+
 pub async fn lock_now(
     State(state): State<Arc<AppState>>,
     Path(id): Path<Uuid>,

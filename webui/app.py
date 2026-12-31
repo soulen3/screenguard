@@ -1014,6 +1014,23 @@ def update_limits(profile_id):
     return redirect(url_for("profile_detail", profile_id=profile_id))
 
 
+@app.route("/profiles/<profile_id>/window-override", methods=["POST"])
+@require_login
+def override_window(profile_id):
+    minutes = request.form.get("minutes", type=int)
+    if minutes is None or not 1 <= minutes <= 1440:
+        flash(t("flash.invalid_minutes"), "warning")
+    else:
+        r = api("POST", f"/profiles/{profile_id}/window-override", json={"minutes": minutes})
+        if r is not None and r.ok:
+            flash(t("override.success", n=minutes), "success")
+        else:
+            flash(t("override.failed"), "danger")
+    if request.form.get("source") == "dashboard":
+        return redirect(url_for("dashboard"))
+    return redirect(url_for("profile_detail", profile_id=profile_id))
+
+
 @app.route("/profiles/<profile_id>/adjust", methods=["POST"])
 @require_login
 def add_adjustment(profile_id):

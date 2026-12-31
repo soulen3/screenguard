@@ -133,6 +133,17 @@ async fn extensions(pool: &DbPool, profile_id: Uuid, date_start: i64, midnight: 
         .collect())
 }
 
+pub async fn add_extension(pool: &DbPool, profile_id: Uuid, start: i64, end: i64) -> Result<()> {
+    sqlx::query("INSERT INTO window_extensions (id, profile_id, start_ts, end_ts) VALUES ($1,$2,$3,$4)")
+        .bind(Uuid::new_v4().to_string())
+        .bind(profile_id.to_string())
+        .bind(start)
+        .bind(end)
+        .execute(pool)
+        .await?;
+    Ok(())
+}
+
 /// Forgets today's extensions, so the weekly hours apply again.
 pub async fn clear_extensions(pool: &DbPool, profile_id: Uuid) -> Result<()> {
     sqlx::query("DELETE FROM window_extensions WHERE profile_id = $1")
@@ -270,13 +281,7 @@ pub async fn add_day_time(
     if minutes > 0 && extend {
         let plan = plan_extension(&day.spans(), day.now, day.day_remaining() as i64 * 60, minutes as i64 * 60, day.midnight);
         if let Some(span) = plan {
-            sqlx::query("INSERT INTO window_extensions (id, profile_id, start_ts, end_ts) VALUES ($1,$2,$3,$4)")
-                .bind(Uuid::new_v4().to_string())
-                .bind(profile_id.to_string())
-                .bind(span.start)
-                .bind(span.end)
-                .execute(pool)
-                .await?;
+            add_extension(pool, profile_id, span.start, span.end).await?;
             granted.window_ends_at = Some(day.time_of(span.end).format("%H:%M").to_string());
         }
     } else if minutes < 0 {

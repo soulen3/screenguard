@@ -223,5 +223,38 @@ def test_profile_warns_about_a_child_without_a_password(client, monkeypatch, has
     }
     monkeypatch.setattr(webui, "api", lambda method, path, **kwargs: replies.get((method, path), FakeResponse(404)))
     html = page(client, "/profiles/p1")
+    assert 'action="/profiles/p1/window-override"' in html
     assert ("zuzia@laptop has no password." in html) is warns
     assert ("sudo passwd zuzia" in html) is warns
+
+
+@pytest.mark.parametrize("minutes", ["", "abc", "0", "-1", "1441", "1.5"])
+def test_invalid_window_override(client, calls, minutes):
+    logged_in(client)
+    client.post("/profiles/kid/window-override", data={"minutes": minutes})
+    assert not any(method == "POST" for method, _, _ in calls)
+
+
+def test_window_override(client, calls):
+    logged_in(client)
+    path = "/profiles/kid/window-override"
+    response = client.post(path, data={"minutes": "45", "source": "dashboard"})
+    assert ("POST", path, {"minutes": 45}) in calls
+    assert response.status_code == 302
+    assert response.location == webui.url_for("dashboard")
+
+
+def test_dashboard_override_is_per_profile(client, monkeypatch):
+    profiles = [dict(id=pid, display_name=pid, used_minutes=0, limit_minutes=None,
+                     agents_online=0, agents_total=1) for pid in ("one", "two")]
+
+    def fake_api(method, path, **kwargs):
+        if path == "/dashboard":
+            return FakeResponse(200, {"profiles": profiles, "pending_agents": 0})
+        return FakeResponse(404)
+
+    monkeypatch.setattr(webui, "api", fake_api)
+    html = page(client, "/dashboard")
+    for pid in ("one", "two"):
+        assert f'data-bs-target="#override-{pid}"' in html
+        assert f'action="/profiles/{pid}/window-override"' in html

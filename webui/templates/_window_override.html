@@ -1,0 +1,16 @@
+<div class="mt-2">
+  <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-toggle="collapse"
+          data-bs-target="#override-{{ target.id }}" aria-expanded="false" aria-controls="override-{{ target.id }}">
+    {{ t('override.button') }}
+  </button>
+  <form class="collapse pt-2" id="override-{{ target.id }}" method="post"
+        action="{{ url_for('override_window', profile_id=target.id) }}">
+    <input type="hidden" name="source" value="{{ source }}">
+    <label class="small mb-2" for="duration-{{ target.id }}">{{ t('override.duration') }}</label>
+    <div class="d-flex gap-2">
+      <input class="form-control form-control-sm" style="max-width:7rem" id="duration-{{ target.id }}"
+             name="minutes" type="number" min="1" max="1440" required>
+      <button class="btn btn-sm btn-primary">{{ t('override.start') }}</button>
+    </div>
+  </form>
+</div>
